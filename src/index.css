@@ -17,3 +17,24 @@
   --color-text-main: #e8f1fb;
   --color-text-muted: #7fa6c8;
 }
+
+@layer utilities {
+  @media print {
+    .no-print {
+      display: none !important;
+    }
+    
+    #poster-container {
+      padding: 0 !important;
+      background: #07111f !important;
+    }
+
+    body {
+      background: #07111f !important;
+    }
+
+    .max-w-\[1200px\] {
+      max-width: 100% !important;
+    }
+  }
+}

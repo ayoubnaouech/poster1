@@ -3,8 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from "react";
+import React, { useRef, useState } from "react";
 import { motion } from "motion/react";
+import { toPng } from 'html-to-image';
+import { jsPDF } from 'jspdf';
 import { 
   BarChart3, 
   BrainCircuit, 
@@ -24,7 +26,8 @@ import {
   Table,
   Activity,
   History,
-  Info
+  Info,
+  Download
 } from "lucide-react";
 
 /**
@@ -79,8 +82,59 @@ const FeatureBar = ({ label, value, colorClass }: { label: string, value: number
 );
 
 export default function App() {
+  const posterRef = useRef<HTMLDivElement>(null);
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  const handleDownload = async () => {
+    if (!posterRef.current || isGenerating) return;
+
+    try {
+      setIsGenerating(true);
+      
+      // Explicitly calculate the dimensions of the full content
+      const width = posterRef.current.scrollWidth;
+      const height = posterRef.current.scrollHeight;
+
+      const options = {
+        width,
+        height,
+        filter: (node: HTMLElement) => {
+          return !node.classList?.contains('no-print');
+        },
+        pixelRatio: 2, // High resolution
+        backgroundColor: '#07111f',
+        style: {
+          // Reset positioning/transformations that might interfere with capture
+          transform: 'none',
+          margin: '0',
+          padding: '40px', // Maintain padding in the export
+        }
+      };
+
+      const dataUrl = await toPng(posterRef.current, options);
+      
+      // Create PDF with dynamic format matching the captured image height
+      const pdf = new jsPDF({
+        orientation: width > height ? 'landscape' : 'portrait',
+        unit: 'px',
+        format: [width, height],
+      });
+
+      pdf.addImage(dataUrl, 'PNG', 0, 0, width, height);
+      pdf.save('US-Housing-Market-Analysis-Poster.pdf');
+    } catch (error) {
+      console.error('Failed to generate PDF:', error);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
   return (
-    <div id="poster-container" className="min-h-screen bg-navy text-text-main font-sans p-10 selection:bg-teal/20 selection:text-teal overflow-x-hidden">
+    <div 
+      ref={posterRef}
+      id="poster-container" 
+      className="min-h-screen bg-navy text-text-main font-sans p-10 selection:bg-teal/20 selection:text-teal overflow-x-hidden relative"
+    >
       <div className="max-w-[1200px] mx-auto space-y-5">
         
         {/* BACKGROUND ACCENTS */}
@@ -96,6 +150,18 @@ export default function App() {
               <span className="bg-panel border border-white/10 rounded-md px-3 py-1 text-[10px] uppercase font-semibold text-text-muted tracking-wide">IT Business School · Tunisia</span>
               <span className="bg-teal/10 border border-teal/20 rounded-md px-3 py-1 text-[10px] uppercase font-bold text-teal tracking-wide tabular-nums">Academic Year 2025 – 2026</span>
               <span className="bg-panel border border-white/10 rounded-md px-3 py-1 text-[10px] uppercase font-semibold text-text-muted tracking-wide">Data Mining & Machine Learning</span>
+              <button 
+                onClick={handleDownload}
+                disabled={isGenerating}
+                className="no-print ml-auto flex items-center gap-2 bg-teal/10 hover:bg-teal/20 disabled:opacity-50 disabled:cursor-not-allowed border border-teal/30 text-teal px-3 py-1 rounded-md text-[10px] font-bold uppercase tracking-widest transition-all cursor-pointer"
+              >
+                {isGenerating ? (
+                  <div className="w-3 h-3 border-2 border-teal border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <Download size={12} />
+                )}
+                {isGenerating ? "Processing..." : "Download PDF"}
+              </button>
             </div>
             
             <h1 className="text-4xl md:text-5xl font-serif font-black leading-[1.1] tracking-tight">
